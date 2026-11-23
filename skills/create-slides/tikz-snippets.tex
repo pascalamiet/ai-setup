@@ -2,8 +2,8 @@
 % TIKZ SNIPPETS FOR BEAMER
 %
 % Ready-to-paste TikZ patterns for academic presentations.
-% All snippets use PRIMARY as the accent color — works with the template's
-% \definecolor{PRIMARY}{rgb}{...} definition.
+% All snippets use AmietBlue as the accent color — works with the template's
+% \definecolor{AmietBlue}{HTML}{0053D6} in beamerthemeAmiet.sty.
 %
 % Usage: copy the snippet inside a \begin{frame}...\end{frame} block.
 %        Wrap in \begin{center}...\end{center} for centered placement.
@@ -35,7 +35,7 @@
 %   \node[unobs] (U) [above right=1cm and 1cm of X] {$U$};
 %
 %   \draw[->]               (Z) -- (X);
-%   \draw[->, color=PRIMARY](X) -- (Y)  node[midway, below] {\scriptsize effect};
+%   \draw[->, color=AmietBlue](X) -- (Y)  node[midway, below] {\scriptsize effect};
 %   \draw[->, dashed, gray] (U) -- (X);
 %   \draw[->, dashed, gray] (U) -- (Y);
 %   % Exclusion restriction: Z does not directly affect Y
@@ -67,13 +67,13 @@
 %     {Pre-period};
 %
 %   % Post-period bracket
-%   \draw[decorate, decoration={brace, amplitude=6pt}, color=PRIMARY]
-%     (0.1, 0.4) -- (3, 0.4) node[midway, above=6pt, font=\scriptsize, color=PRIMARY]
+%   \draw[decorate, decoration={brace, amplitude=6pt}, color=AmietBlue]
+%     (0.1, 0.4) -- (3, 0.4) node[midway, above=6pt, font=\scriptsize, color=AmietBlue]
 %     {Post-period};
 %
 %   % Treatment line
-%   \draw[dashed, thick, color=PRIMARY] (0, -0.5) -- (0, 1.3)
-%     node[above, font=\small, color=PRIMARY] {Treatment};
+%   \draw[dashed, thick, color=AmietBlue] (0, -0.5) -- (0, 1.3)
+%     node[above, font=\small, color=AmietBlue] {Treatment};
 % \end{tikzpicture}
 %
 % Note: add \usetikzlibrary{decorations.pathreplacing} for the braces.
@@ -99,11 +99,11 @@
 %   % Cell values — replace with actual estimates or labels
 %   \node at (1.25, 2.25) {$\bar{Y}_{C,Pre}$};
 %   \node at (3.75, 2.25) {$\bar{Y}_{C,Post}$};
-%   \node[color=PRIMARY] at (1.25, 0.75) {$\bar{Y}_{T,Pre}$};
-%   \node[color=PRIMARY] at (3.75, 0.75) {$\bar{Y}_{T,Post}$};
+%   \node[color=AmietBlue] at (1.25, 0.75) {$\bar{Y}_{T,Pre}$};
+%   \node[color=AmietBlue] at (3.75, 0.75) {$\bar{Y}_{T,Post}$};
 %
 %   % DiD arrow (optional)
-%   \draw[->, thick, color=PRIMARY] (2.7, 0.75) -- (4.9, 0.75)
+%   \draw[->, thick, color=AmietBlue] (2.7, 0.75) -- (4.9, 0.75)
 %     node[midway, below, font=\scriptsize] {DiD};
 % \end{tikzpicture}
 
@@ -119,7 +119,7 @@
 %     >=Stealth,
 %     box/.style = {draw, rectangle, rounded corners=3pt,
 %                   minimum width=2.4cm, minimum height=0.9cm,
-%                   align=center, font=\small, fill=PRIMARY!15, thick},
+%                   align=center, font=\small, fill=AmietBlue!15, thick},
 %     node distance = 0.7cm   % gap between boxes
 %   ]
 %   \node[box] (s1) {Step 1\\{\scriptsize Description}};
@@ -132,7 +132,7 @@
 %   \draw[->] (s3) -- (s4);
 %
 %   % Optional: highlight one step
-%   % \node[box, fill=PRIMARY!50, draw=PRIMARY, thick] (s2) ... ;
+%   % \node[box, fill=AmietBlue!50, draw=AmietBlue, thick] (s2) ... ;
 % \end{tikzpicture}
 
 
@@ -149,19 +149,19 @@
 %   \draw[->] (0, -0.3) -- (0,  3.0) node[above] {Outcome $Y$};
 %
 %   % Cutoff line
-%   \draw[dashed, thick, color=PRIMARY] (1, -0.3) -- (1, 2.8)
-%     node[above, color=PRIMARY] {Cutoff $c$};
+%   \draw[dashed, thick, color=AmietBlue] (1, -0.3) -- (1, 2.8)
+%     node[above, color=AmietBlue] {Cutoff $c$};
 %
 %   % Left of cutoff: control group (solid line)
 %   \draw[thick, gray]    (-4, 0.8) .. controls (-2, 1.0) .. (0.95, 1.3);
 %   % Right of cutoff: treated group (solid line, jump up)
-%   \draw[thick, color=PRIMARY] (1.05, 2.0) .. controls (2.5, 2.2) .. (4, 2.4);
+%   \draw[thick, color=AmietBlue] (1.05, 2.0) .. controls (2.5, 2.2) .. (4, 2.4);
 %
 %   % Jump arrow
-%   \draw[<->, thick, color=PRIMARY] (1.3, 1.3) -- (1.3, 2.0)
+%   \draw[<->, thick, color=AmietBlue] (1.3, 1.3) -- (1.3, 2.0)
 %     node[midway, right] {\scriptsize $\hat\tau$};
 %
 %   % Labels
 %   \node[gray,  font=\scriptsize] at (-2.5, 0.5) {Control ($x < c$)};
-%   \node[color=PRIMARY, font=\scriptsize] at ( 2.8, 1.7) {Treated ($x \geq c$)};
+%   \node[color=AmietBlue, font=\scriptsize] at ( 2.8, 1.7) {Treated ($x \geq c$)};
 % \end{tikzpicture}

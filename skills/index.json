@@ -67,7 +67,7 @@
       "name": "create-slides",
       "directory": "create-slides",
       "file": "create-slides/SKILL.md",
-      "description": "Scaffold a new LaTeX Beamer slide deck from a standard template. Covers rhetoric design, iterative compile-review-fix workflow, and multi-agent quality review.",
+      "description": "Scaffold a new LaTeX Beamer slide deck from the Amiet template (theme, Makefile with build/ folder, figures/scripts/tables). Covers rhetoric design, iterative compile-review-fix workflow, and multi-agent quality review.",
       "license": "MIT",
       "allowed_tools": ["Bash", "Read", "Write", "Edit"],
       "tags": ["presentations", "beamer", "LaTeX", "slides", "academic-writing", "scaffold", "economics"]

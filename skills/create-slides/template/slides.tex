@@ -1,0 +1,261 @@
+% Beamer deck using the Amiet theme (beamerthemeAmiet.sty).
+% Build: make (aux files go to build/, slides.pdf to this directory).
+\documentclass[12pt,aspectratio=169,t]{beamer}
+\usetheme{Amiet}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{fontawesome5}
+\usetikzlibrary{arrows.meta}
+\usepackage{appendixnumberbeamer}
+% Keep translated Beamer labels readable in PDF bookmarks.
+\pdfstringdefDisableCommands{\def\translate#1{#1}\def\titleauthor#1#2{#1}}
+
+% Replace the metadata and example content for each presentation.
+\title[Presentation title]{Your presentation title}
+% Each author has a separate affiliation; remove columns as needed.
+\author[Amiet et al.]{%
+  \titleauthor{Pascal Amiet}{University of Geneva}
+  \and
+  \titleauthor{Co-author Two}{Institution Two}
+  \and
+  \titleauthor{Co-author Three}{Institution Three}%
+}
+\date{Seminar / Conference\\[2mm]\today}
+
+\begin{document}
+
+% Plain frames omit the navigation and footer; noframenumbering omits the count.
+% Scope the static website waves to the title slide only.
+{
+\setbeamertemplate{background}{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{figures/title-waves.pdf}%
+}
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+}
+
+% Use short optional section names if the top bar becomes crowded.
+% Dots are generated automatically; no subsections are required.
+\section{Introduction}
+
+\begin{frame}{Start with the research question}
+  \vfill
+  {\Large\bfseries\color{AmietBlue} What is the central question\\[2mm]
+   your research answers?\par}
+  \bigskip
+  \muted{One clear question. One reason it matters.}
+  \vfill
+\end{frame}
+
+\begin{frame}{Motivation}
+  \begin{itemize}\setlength{\itemsep}{5mm}
+    \item Describe the motivating economic problem.
+    \item Identify the gap in existing evidence.
+    \item State your contribution in one sentence.
+  \end{itemize}
+  \bigskip
+  \begin{block}{Main message}
+    Use \textbf{bold emphasis} for the key idea.
+  \end{block}
+\end{frame}
+
+% Literature layout inspired by the supplied research deck.
+% Replace these example strands and author-year citations for your own talk.
+\begin{frame}{Literature}
+  \vfill
+  {\color{AmietBlue}\textbf{Open-ended data collection}\par}
+  Stancheva (2021); Ferrario \& Stancheva (2022);
+  Haaland et al. (2025).
+  \vfill
+  {\color{AmietBlue}\textbf{Text as data in economics}\par}
+  Gentzkow, Shapiro \& Taddy (2019); Enke (2020);
+  Egami et al. (2022).
+  \vfill
+  {\color{AmietBlue}\textbf{Two-sample testing and Wasserstein distances}\par}
+  Paty \& Cuturi (2019); Xi \& Niles-Weed (2022);
+  Goldfeld et al. (2024).
+  \vfill
+\end{frame}
+
+\section{Method}
+% Uncomment for an additional divider slide: \sectionframe
+
+\begin{frame}[label=main-equation]{Give the key equation room to breathe}
+  \framesubtitle{A layout for notation and identification}
+  \begin{equation*}
+    Y_i = \alpha + \tau D_i + X_i^{\prime}\beta + \varepsilon_i
+  \end{equation*}
+  \bigskip
+  \begin{itemize}\setlength{\itemsep}{3mm}
+    \item $Y_i$: outcome of interest.
+    \item $D_i$: treatment indicator.
+    \item $X_i$: observed covariates.
+  \end{itemize}
+  \vfill
+  \hfill\hyperlink{appendix-notation}{\beamergotobutton{Notation details}}
+\end{frame}
+
+\begin{frame}[label=main-theorem]{Define the target and state the result}
+  \begin{definition}[Average treatment effect]
+    For integrable potential outcomes $Y(1),Y(0)$,
+    define $\tau=\mathbb{E}[Y(1)-Y(0)]$.
+  \end{definition}
+  \begin{theorem}[Identification]
+    Suppose $D\indep(Y(1),Y(0))$, $0<\Pr(D=1)<1$,
+    and $Y=DY(1)+(1-D)Y(0)$. Then
+    \[
+      \tau = \mathbb{E}[Y\mid D=1]
+           - \mathbb{E}[Y\mid D=0].
+    \]
+  \end{theorem}
+  \vfill
+  \hfill\hyperlink{appendix-proof}{\beamergotobutton{Proof}}
+\end{frame}
+
+\begin{frame}{State assumptions before the implication}
+  \begin{assumption}[Randomized sampling design]\label{ass:random-design}
+    An i.i.d. sample has integrable potential outcomes and
+    $D_i\indep(Y_i(1),Y_i(0))$, with known
+    $p=\Pr(D_i=1)\in(0,1)$.
+  \end{assumption}
+  \begin{proposition}[Unbiased estimation]
+    Under Assumption~\ref{ass:random-design} and consistency,
+    \[
+      \widehat{\tau}=\frac{1}{n}\sum_{i=1}^{n}
+      \left(\frac{D_iY_i}{p}-\frac{(1-D_i)Y_i}{1-p}\right)
+    \]
+    satisfies $\mathbb{E}[\widehat{\tau}]=\tau$.
+  \end{proposition}
+\end{frame}
+
+\section{Results}
+
+\begin{frame}[label=main-results]{Let one result carry the slide}
+  \framesubtitle{Replace this example with your estimates}
+  \vfill
+  \begin{table}
+  \centering
+  \setlength{\belowcaptionskip}{4pt}
+  \caption{Example results table}
+  \label{tab:example-results}
+  \begin{tabular}{lcc}
+    \toprule
+                        & Baseline & Extension \\
+    \midrule
+    Treatment effect    & --       & --        \\
+    Standard error      & (--)     & (--)      \\
+    Observations        & --       & --        \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip
+  {\scriptsize\textcolor{AmietMuted}{Layout example only; no empirical results shown.}\par}
+  \end{table}
+  \vfill
+  \hfill\hyperlink{appendix-inference}{\beamergotobutton{Inference details}}
+\end{frame}
+
+\begin{frame}{Random assignment defines the comparison}
+  \framesubtitle{An experimental design illustrated with TikZ}
+  \vfill
+  \begin{figure}
+  \centering
+  \input{figures/random-assignment.tex}
+  \setlength{\belowcaptionskip}{1pt}
+  \caption{Random assignment and observed potential outcomes}
+  \label{fig:random-assignment}
+  \begin{minipage}{.92\textwidth}
+  \centering\scriptsize\textcolor{AmietMuted}{Illustrative design; no empirical estimates.}
+  \end{minipage}
+  \end{figure}
+  \vfill
+\end{frame}
+
+\section{Conclusion}
+
+% Replace these speaking cues with the findings from your presentation.
+\begin{frame}{Takeaways}
+  \vfill
+  {\color{AmietBlue}\textbf{Main finding}\par}
+  State the result the audience should remember.
+  \vfill
+  {\color{AmietBlue}\textbf{Contribution}\par}
+  Explain what your work adds to existing evidence.
+  \vfill
+  {\color{AmietBlue}\textbf{Implication}\par}
+  Give one practical implication or next step.
+  \vfill
+\end{frame}
+
+{
+% Let the full-page waves show through both navigation bars.
+\setbeamercolor{section in head/foot}{bg=}
+\setbeamercolor{footline}{bg=}
+\setbeamertemplate{background}{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{figures/title-waves.pdf}%
+}
+\begin{frame}[c]
+  \centering
+  {\Large\bfseries\color{AmietBlue}Thank you for your attention!\par}
+  \vspace{12mm}
+  {\small\href{mailto:pascal.amiet@unige.ch}{\faEnvelope\enspace pascal.amiet@unige.ch}\par}
+  \smallskip
+  {\small\href{https://pascalamiet.github.io}{\faGlobe\enspace pascalamiet.github.io}\par}
+\end{frame}
+}
+
+% Backup slides have separate navigation and do not increase the main total.
+\appendix
+\section{Appendix}
+
+\begin{frame}[label=appendix-notation]{Notation and interpretation}
+  \begin{itemize}\setlength{\itemsep}{4mm}
+    \item $Y_i(1),Y_i(0)$: potential outcomes.
+    \item $D_i\in\{0,1\}$: treatment assignment.
+    \item $X_i$: covariates measured before treatment.
+  \end{itemize}
+  \medskip
+  Under random assignment and an additive conditional
+  mean model, $\tau$ is the average treatment effect.
+  \vfill
+  \hfill\hyperlink{main-equation}{\beamerreturnbutton{Back to equation}}
+\end{frame}
+
+\begin{frame}[label=appendix-proof]{Proof of the identification theorem}
+  \begin{proof}[Identification]
+  Consistency and random assignment imply, for $d\in\{0,1\}$,
+  \begin{align*}
+    \mathbb{E}[Y\mid D=d]
+      &= \mathbb{E}[Y(d)\mid D=d] \\
+      &= \mathbb{E}[Y(d)].
+  \end{align*}
+  Subtracting the two conditional means gives
+  \[
+    \mathbb{E}[Y\mid D=1]-\mathbb{E}[Y\mid D=0]
+      = \mathbb{E}[Y(1)-Y(0)] = \tau.
+  \]
+  \end{proof}
+  \vfill
+  \hfill\hyperlink{main-theorem}{\beamerreturnbutton{Back to theorem}}
+\end{frame}
+
+\begin{frame}[label=appendix-inference]{Inference for a difference in means}
+  For independent observations in two treatment groups,
+  \[
+    \widehat{\tau}=\overline{Y}_1-\overline{Y}_0,
+    \qquad
+    \widehat{\operatorname{se}}(\widehat{\tau})
+      =\sqrt{\frac{s_1^2}{n_1}+\frac{s_0^2}{n_0}}.
+  \]
+  \medskip
+  \begin{itemize}\setlength{\itemsep}{3mm}
+    \item $n_d$: number of observations in group $d$.
+    \item $s_d^2$: sample outcome variance in group $d$.
+    \item Adapt inference to the sampling design.
+  \end{itemize}
+  \vfill
+  \hfill\hyperlink{main-results}{\beamerreturnbutton{Back to results}}
+\end{frame}
+
+\end{document}

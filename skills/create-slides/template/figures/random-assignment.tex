@@ -1,0 +1,19 @@
+% Editable TikZ example: random assignment and observed potential outcomes.
+% Requires \usetikzlibrary{arrows.meta} in the main document.
+\begin{tikzpicture}[
+  >=Stealth,
+  box/.style={draw=AmietBlue, rounded corners=3pt, line width=.7pt,
+    fill=white, text=black, align=center, minimum width=3.2cm,
+    minimum height=1.1cm, font=\small},
+  flow/.style={->,draw=AmietBlue,line width=.9pt}
+]
+  \node[box] (random) at (0,0) {Random\\assignment};
+  \node[box] (treat) at (4.8,1.25) {Treatment\\$D=1$};
+  \node[box] (control) at (4.8,-1.25) {Control\\$D=0$};
+  \node[box] (yone) at (9.6,1.25) {Observe $Y(1)$};
+  \node[box] (yzero) at (9.6,-1.25) {Observe $Y(0)$};
+  \draw[flow] (random.east) -- ++(.5,0) |- (treat.west);
+  \draw[flow] (random.east) -- ++(.5,0) |- (control.west);
+  \draw[flow] (treat.east) -- (yone.west);
+  \draw[flow] (control.east) -- (yzero.west);
+\end{tikzpicture}

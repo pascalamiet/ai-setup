@@ -1,0 +1,190 @@
+% Website-inspired Beamer theme. Compile with pdfLaTeX, XeLaTeX or LuaLaTeX.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{beamerthemeAmiet}[2026/11/20 White, blue and Source Sans]
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage[scaled=0.92]{beramono}
+% Source Sans for slide text; Bera Mono only for navigation and footer.
+\RequirePackage[default]{sourcesanspro}
+\usefonttheme{professionalfonts}
+\useoutertheme[subsection=false]{miniframes}
+\useinnertheme{default}
+
+% Exact colors from the website's styles.css.
+\definecolor{AmietBlue}{HTML}{0053D6}
+\definecolor{AmietInk}{HTML}{303638}
+\definecolor{AmietMuted}{HTML}{686C6D}
+\definecolor{AmietLine}{HTML}{DDD9D6}
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{structure}{fg=black}
+\setbeamercolor{alerted text}{fg=black}
+\setbeamercolor{title}{fg=AmietBlue,bg=white}
+\setbeamercolor{subtitle}{fg=black,bg=white}
+\setbeamercolor{institute}{fg=AmietMuted,bg=white}
+\setbeamercolor{frametitle}{fg=black,bg=white}
+\setbeamercolor{framesubtitle}{fg=AmietMuted,bg=white}
+\setbeamercolor{section in head/foot}{fg=AmietBlue,bg=white}
+\setbeamercolor{mini frame}{fg=AmietBlue,bg=white}
+\setbeamercolor{footline}{fg=AmietMuted,bg=white}
+\setbeamercolor{block title}{fg=black,bg=white}
+\setbeamercolor{block body}{fg=black,bg=white}
+\setbeamercolor{block title alerted}{fg=black,bg=white}
+\setbeamercolor{block body alerted}{fg=black,bg=white}
+\setbeamercolor{block title example}{fg=black,bg=white}
+\setbeamercolor{block body example}{fg=black,bg=white}
+\setbeamercolor{button}{fg=AmietBlue,bg=white}
+\setbeamercolor{button border}{fg=AmietBlue}
+
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+\setbeamerfont{author}{size=\normalsize}
+\setbeamerfont{institute}{size=\normalsize}
+\setbeamerfont{date}{size=\normalsize}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\small,series=\mdseries}
+\setbeamerfont{section in head/foot}{family=\ttfamily,size=\tiny,series=\mdseries}
+\setbeamerfont{footline}{family=\ttfamily,size=\tiny,series=\mdseries}
+\setbeamerfont{block title}{size=\normalsize,series=\bfseries}
+\setbeamersize{text margin left=10mm,text margin right=10mm}
+\setbeamertemplate{navigation symbols}{}
+% Automatic, separately numbered figure and table captions.
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{caption label separator}{: }
+\setbeamerfont{caption}{size=\footnotesize,series=\mdseries}
+\setbeamerfont{caption name}{size=\footnotesize,series=\mdseries}
+\setbeamercolor{caption}{fg=black}
+\setbeamercolor{caption name}{fg=black}
+\setbeamertemplate{section in head/foot shaded}{\color{AmietMuted}\insertsectionhead}
+\setbeamertemplate{mini frames}[default]
+% Filled circle = current frame; outlined circles = other frames.
+\setbeamertemplate{mini frame in current subsection}[default]
+
+\setbeamertemplate{headline}{%
+  \begin{beamercolorbox}{section in head/foot}
+    \vskip2pt\insertnavigation{\paperwidth}\vskip2pt
+  \end{beamercolorbox}%
+}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=4mm,dp=1.5mm,leftskip=10mm,rightskip=10mm]{footline}%
+    \usebeamerfont{footline}\insertshortauthor\hfill
+    \insertshorttitle\hfill\insertframenumber\,/\,\inserttotalframenumber
+  \end{beamercolorbox}%
+}
+\setbeamertemplate{frametitle}{%
+  \vskip2mm
+  \usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par
+  \ifx\insertframesubtitle\@empty\else
+    \vskip2mm{\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\insertframesubtitle\par}%
+  \fi
+  \vskip3mm
+}
+% One author column, with an independently editable affiliation below.
+\newcommand{\titleauthor}[2]{%
+  \begin{minipage}[t]{.28\textwidth}
+    \centering
+    {\usebeamerfont{author}#1\par}
+    \vspace{2mm}
+    {\usebeamerfont{institute}\usebeamercolor[fg]{institute}#2\par}
+  \end{minipage}%
+}
+% Place the title slightly above the vertical midpoint; metadata follows below.
+\setbeamertemplate{title page}{%
+  \centering
+  \vspace*{26.3mm}
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \ifx\insertsubtitle\@empty\else
+    \vskip4mm{\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}
+  \fi
+  \vskip10mm
+  {\def\beamer@andtitle{\hspace{7mm}}%
+   \usebeamerfont{author}\insertauthor\par}
+  \ifx\insertinstitute\@empty\else
+    \vskip2mm
+    {\usebeamerfont{institute}\usebeamercolor[fg]{institute}\insertinstitute\par}
+  \fi
+  \vskip11mm
+  {\usebeamerfont{date}\color{black}\insertdate\par}
+  \vfill
+}
+\setbeamertemplate{itemize item}{\color{AmietBlue}\scriptsize\raise0.3ex\hbox{$\bullet$}}
+\setbeamertemplate{itemize subitem}{\color{AmietBlue}\tiny\raise0.3ex\hbox{$\circ$}}
+% Keep box backgrounds within the current content width, including columns.
+% Use internal padding rather than Beamer's default outward color padding.
+\newcommand{\amietboxbegin}[2]{%
+  \par\vskip\medskipamount
+  \begin{beamercolorbox}[wd=\linewidth,colsep=.75ex]{#1}%
+    \usebeamerfont*{#1}\insertblocktitle
+  \end{beamercolorbox}%
+  {\parskip0pt\par}%
+  \ifbeamercolorempty[bg]{#1}{}{%
+    \ifbeamercolorempty[bg]{#2}{}{\nointerlineskip\vskip-.5pt}}%
+  \usebeamerfont{#2}%
+  \begin{beamercolorbox}[wd=\linewidth,colsep=.75ex,vmode]{#2}%
+    \ifbeamercolorempty[bg]{#2}{\vskip-.25ex}{\vskip-.75ex}\vbox{}%
+}
+\newcommand{\amietboxend}{\end{beamercolorbox}\vskip\smallskipamount}
+\setbeamertemplate{block begin}{\amietboxbegin{block title}{block body}}
+\setbeamertemplate{block end}{\amietboxend}
+\setbeamertemplate{block alerted begin}{\amietboxbegin{block title alerted}{block body alerted}}
+\setbeamertemplate{block alerted end}{\amietboxend}
+\setbeamertemplate{block example begin}{\amietboxbegin{block title example}{block body example}}
+\setbeamertemplate{block example end}{\amietboxend}
+\setbeamertemplate{theorems}[numbered]
+
+% Beamer normally shares the theorem counter with definitions.
+% Recreate the definition environment with its own independent counter.
+\let\definition\relax
+\let\enddefinition\relax
+\theoremstyle{definition}
+\newtheorem{definition}{\translate{Definition}}
+\theoremstyle{plain}
+\resetcounteronoverlays{definition}
+\let\definitions\definition
+\let\enddefinitions\enddefinition
+
+% Number proofs independently and render them as formal statement boxes.
+\let\proof\relax
+\let\endproof\relax
+\theoremstyle{definition}
+\newtheorem{proof}{Proof}
+\theoremstyle{plain}
+\resetcounteronoverlays{proof}
+
+% Additional formal statements, each with an independent counter.
+\theoremstyle{definition}
+\newtheorem{assumption}{Assumption}
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\resetcounteronoverlays{assumption}
+\resetcounteronoverlays{proposition}
+
+% Sharp-cornered Beamer boxes, scoped to formal statements.
+\newcommand{\amietstatementbox}{%
+  \setlength{\abovedisplayskip}{8pt}%
+  \setlength{\belowdisplayskip}{8pt}%
+  \setlength{\abovedisplayshortskip}{4pt}%
+  \setlength{\belowdisplayshortskip}{4pt}%
+  \setbeamercolor{block title}{fg=white,bg=AmietBlue}%
+  \setbeamercolor{block body}{fg=black,bg=AmietBlue!6!white}%
+}
+\AtBeginEnvironment{definition}{\amietstatementbox}
+\AtBeginEnvironment{theorem}{\amietstatementbox}
+\AtBeginEnvironment{proof}{\amietstatementbox}
+\AtBeginEnvironment{assumption}{\amietstatementbox}
+\AtBeginEnvironment{proposition}{\amietstatementbox}
+\AtEndEnvironment{proof}{\par\hfill\qedsymbol}
+\hypersetup{colorlinks=true,linkcolor=AmietBlue,urlcolor=AmietBlue,citecolor=AmietBlue}
+
+% Optional section divider: call immediately after \section{...}.
+\newcommand{\sectionframe}{%
+  \begin{frame}[c]
+    {\small\color{black}Section \insertsectionnumber\par}
+    \medskip
+    {\LARGE\bfseries\color{black}\insertsectionhead\par}
+  \end{frame}%
+}
+\newcommand{\muted}[1]{\textcolor{black}{#1}}
+\newcommand{\indep}{\perp\!\!\!\perp}
+\newcommand{\ind}[1]{\mathbf{1}\{#1\}}
+\endinput

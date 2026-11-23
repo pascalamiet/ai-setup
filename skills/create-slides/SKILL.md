@@ -1,24 +1,45 @@
 ---
 name: create-slides
 description: |
-  Scaffold a new LaTeX Beamer slide deck from a standard template.
-  Use when: starting a new presentation and wanting a ready-to-compile
-  Beamer project with pre-loaded math macros, color theming, section
-  cards, appendix with frame-number reset, and a skeleton structure.
+  Scaffold a new LaTeX Beamer slide deck from the Amiet template (16:9, white
+  background, blue #0053D6 accents, Source Sans Pro, dot navigation, wave
+  title background). Use when: starting a new presentation and wanting a
+  ready-to-compile Beamer project with theme, Makefile, build/ folder,
+  numbered statement boxes, appendix with back-links, and example slides.
   Also covers rhetoric design, iterative compile-review-fix workflow,
   and multi-agent quality review for finished or in-progress decks.
 license: MIT
 metadata:
   author: custom
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # create-slides — LaTeX Beamer Scaffold & Design Guide
 
 This skill does two things:
-1. **Scaffold** a new slide deck from the standard template (Steps 1–5).
+1. **Scaffold** a new slide deck from the Amiet template (Steps 1–5).
 2. **Guide** the design, rhetoric, compile workflow, and quality review of any
    Beamer deck — whether freshly scaffolded or brought in from existing content.
+
+All skill assets live next to this `SKILL.md` (referred to below as
+`<skill>`, e.g. `~/.claude/skills/create-slides` or `~/.codex/skills/create-slides`):
+
+```
+<skill>/
+├── SKILL.md
+├── scaffold.sh             # copies template/ into a new project and creates build/
+├── rhetoric.md             # full rhetoric framework
+├── tikz-snippets.tex       # DAGs, event studies, DiD, pipelines, RD (AmietBlue accents)
+└── template/               # the complete project, copied verbatim by scaffold.sh
+    ├── slides.tex
+    ├── beamerthemeAmiet.sty
+    ├── Makefile
+    ├── gitignore           # becomes .gitignore in the project
+    ├── figures/            # title-waves.pdf, random-assignment.tex
+    ├── scripts/            # generate_title_background.py
+    ├── tables/
+    └── licenses/           # attribution for the wave geometry
+```
 
 ## Usage
 
@@ -26,9 +47,10 @@ This skill does two things:
 /create-slides [path]
 ```
 
-`path` is the directory where the slides folder should be created.
+`path` is the directory where the slides project should be created.
 If omitted, use `documents/slides/` relative to the current working directory.
-If the target directory already exists and contains files, ask the user before overwriting.
+If the target directory already exists and contains files, ask the user before
+overwriting (and only then pass `--force` to the scaffold script).
 
 If the user brings **existing content** (a paper, notes, a prior deck, or a
 short research description), treat this as a redesign/generation task: scaffold
@@ -44,16 +66,15 @@ defaults for anything left blank.
 
 | Field | Prompt | Default |
 |-------|--------|---------|
-| `TITLE` | Full presentation title | `Untitled` |
+| `TITLE` | Full presentation title | `Your presentation title` |
 | `SHORT_TITLE` | Short title for footer | *(first 4 words of title)* |
-| `SUBTITLE` | Subtitle (optional) | *(omit subtitle line)* |
-| `AUTHORS` | Author name(s), comma-separated | `Author` |
-| `SHORT_AUTHORS` | Short author(s) for footer | *(last name(s) of authors)* |
-| `INSTITUTIONS` | Institution per author (optional) | *(omit \inst{} lines)* |
-| `VENUE` | Conference or seminar name | `[Venue]` |
+| `SUBTITLE` | Subtitle (optional) | *(none)* |
+| `AUTHORS` | Author name(s) with one affiliation each | `Pascal Amiet, University of Geneva` |
+| `SHORT_AUTHORS` | Short author(s) for footer | *(last name(s); `X et al.` for 3+)* |
+| `VENUE` | Conference or seminar name | `Seminar / Conference` |
 | `DATE` | Presentation date | `\today` |
-| `PRIMARY_COLOR` | Primary brand color as RGB hex (e.g. `#405C7E`) | `#405C7E` (steel blue) |
-| `SECTIONS` | Top-level section names beyond the defaults (optional) | *(none)* |
+| `CONTACT` | Email and website for the closing slide | *(keep the template's)* |
+| `SECTIONS` | Section names (keep labels short: 4–5 fit the top bar) | Introduction, Method, Results, Conclusion |
 | `MACROS` | Project-specific LaTeX macros (optional) | *(none)* |
 | `AUDIENCE` | Who is this for? (e.g., "PhD seminar", "conference", "undergrads") | *(general academic)* |
 | `SOURCE` | Existing content to restructure: paper, notes, prior deck (optional) | *(none)* |
@@ -65,81 +86,73 @@ title and infer a draft subtitle and audience from it — tell the user what you
 
 ---
 
-## Step 2 — Create the directory
+## Step 2 — Scaffold the project (automatic)
+
+Run the scaffold script. It copies the entire template, renames `gitignore` to
+`.gitignore`, and creates the `build/` folder:
 
 ```bash
-mkdir -p <path>/figures
-mkdir -p <path>/scripts
-mkdir -p <path>/tables
+bash <skill>/scaffold.sh <path>            # refuses a non-empty target
+bash <skill>/scaffold.sh <path> --force    # only after the user agreed to overwrite
 ```
 
-Copy the Makefile template:
-
-```bash
-cp ~/.claude/skills/create-slides/Makefile <path>/Makefile
-```
-
-Standard output structure:
+Resulting project:
 
 ```
 <path>/
-├── slides.tex        # Main Beamer file
-├── slides.pdf        # Compiled deck (after Step 4)
-├── Makefile          # Build automation (make / make watch / make open / make clean)
-├── figures/          # PNG/PDF figures — referenced as figures/FILENAME
-├── scripts/          # Standalone R/Python/Stata scripts that generate figures
-└── tables/           # .tex table fragments
+├── slides.tex            # Main Beamer file (metadata + example slides)
+├── beamerthemeAmiet.sty  # Theme: palette, fonts, navigation, boxes, title page
+├── Makefile              # make / make watch / make open / make clean / make distclean
+├── .gitignore            # ignores build/ and stray aux files
+├── slides.pdf            # Compiled deck, copied here from build/ (after Step 4)
+├── build/                # All LaTeX auxiliary files and the raw PDF (latexmk -outdir)
+├── figures/              # title-waves.pdf, random-assignment.tex, your figures
+├── scripts/              # generate_title_background.py, your figure scripts
+├── tables/               # .tex table fragments
+└── licenses/             # react-bits-LICENSE.md (wave geometry attribution)
 ```
+
+Never hand-copy individual files instead of running the script: the theme,
+the wave background and the Makefile must all be present for the deck to compile.
 
 ---
 
-## Step 3 — Copy and fill `slides.tex`
+## Step 3 — Fill `slides.tex`
 
-The canonical template lives at `~/.claude/skills/create-slides/template.tex`.
-Copy it to `<path>/slides.tex`:
+Edit `<path>/slides.tex` in place. The template contains **working example
+slides** (not `\ph{}` placeholders); replace them with the user's content.
 
-```bash
-cp ~/.claude/skills/create-slides/template.tex <path>/slides.tex
-```
+**Metadata** (preamble):
 
-Then edit the file in place:
+| Template text | Replace with |
+|---------------|-------------|
+| `\title[Presentation title]{Your presentation title}` | `\title[SHORT_TITLE]{TITLE}` |
+| *(no subtitle)* | add `\subtitle{SUBTITLE}` if given |
+| `\author[Amiet et al.]{…}` short form | `SHORT_AUTHORS` |
+| `\titleauthor{Name}{Affiliation}` columns separated by `\and` | one column per author; delete unused columns (the template has three) |
+| `\date{Seminar / Conference\\[2mm]\today}` | `\date{VENUE\\[2mm]DATE}` |
+| Closing slide `mailto:` and website links | `CONTACT` |
 
-**Placeholders** — every `\ph{NAME}` call renders as bold `[NAME]` in the PDF
-(easy to spot during drafting). Replace them using the user's inputs:
+**Sections** — use `\section{...}` (short labels, or `\section[Short]{Long}`).
+Each frame becomes a clickable dot in the top bar. Add `\sectionframe` right
+after `\section{}` for an optional divider slide.
 
-| Placeholder | Replace with |
-|-------------|-------------|
-| `\ph{Full title}` | `TITLE` |
-| `\ph{Short title}` | `SHORT_TITLE` |
-| `\ph{Subtitle}` | `SUBTITLE` (or remove the `\subtitle{…}` line if omitted) |
-| `\ph{Author One}`, `\ph{Author Two}`, … | Author names; add/remove `\and` blocks to match |
-| `\ph{Short author(s)}` | `SHORT_AUTHORS` |
-| `\ph{Institution One}`, `\ph{Institution Two}` | `INSTITUTIONS`; add/remove `\inst{}` lines to match, or remove all `\inst{}` markup if only one institution |
-| `\ph{Venue}` | `VENUE` |
-| `\ph{Full date, e.g. April 8, 2026}` | `DATE` |
-| `\ph{Short date}` | short form of `DATE` (e.g. `April 2026`) |
+**Project-specific macros** — insert after the `\pdfstringdefDisableCommands`
+line in the preamble. `\indep` and `\ind{}` are already defined in the theme.
 
-**Colors** — convert the user's `PRIMARY_COLOR` hex to two RGB-in-[0,1] triples
-and substitute them on the two `\definecolor` lines marked `% COLOR`:
+**Example slides to replace or delete** — research-question hook, motivation,
+literature (grouped author–year), key equation, definition + theorem,
+assumption + proposition, results table, TikZ figure, takeaways, closing
+"Thank you" slide with waves, and three appendix slides with back-links.
+Keep the title and closing frames' wave-background wrappers intact.
 
-```latex
-\definecolor{PRIMARY}{rgb}{R, G, B}          % primary brand color
-\definecolor{PRIMARY-light}{rgb}{R, G, B}    % lighter accent (~30% tint)
-```
+**Populating from existing content** — apply the rhetoric framework (see
+[Rhetoric Design](#rhetoric-design)) to restructure the material before writing slides.
 
-For the light accent, blend the primary color with white at roughly 35 %
-(i.e. `light = primary × 0.65 + 1 × 0.35` per channel).
-
-**Extra sections** — if the user requested additional sections, insert them
-before `\section{Next Steps}`, each with a section-title card frame and at
-least one content frame stub.
-
-**Project-specific macros** — if supplied, insert them after
-`% PROJECT-SPECIFIC MACROS -- add here` in the preamble.
-
-**Populating from existing content** — if the user provided source material,
-apply the rhetoric framework (see [Rhetoric Design](#rhetoric-design)) to
-restructure it into slides before filling placeholders.
+**Accent color** (only if the user asks for a different color) — change
+`\definecolor{AmietBlue}{HTML}{0053D6}` in `beamerthemeAmiet.sty`, then update
+`accent = (0,83/255,214/255)` in `scripts/generate_title_background.py` and run
+`python3 scripts/generate_title_background.py` to regenerate `figures/title-waves.pdf`.
 
 ---
 
@@ -160,14 +173,18 @@ rerun it independently.
 ### 4b — Initial compile
 
 ```bash
-cd <path> && latexmk -pdf -interaction=nonstopmode slides.tex
+cd <path> && make
 ```
 
-Report whether it succeeded. If it fails, show the first error from the log.
+`make` runs `latexmk -pdf -outdir=build`, so every auxiliary file lands in
+`build/` and `slides.pdf` is copied to the project root. Report whether it
+succeeded. If it fails, show the first error from `build/slides.log`.
+Recompile after changing sections or frame labels (navigation dots and
+`\inserttotalframenumber` need a second pass; latexmk handles this).
 
 ### 4c — Fix ALL compilation warnings
 
-Check the log for and eliminate **every** instance of:
+Check `build/slides.log` for and eliminate **every** instance of:
 - Overfull hbox / underfull hbox
 - Overfull vbox / underfull vbox
 
@@ -194,6 +211,7 @@ produce errors or warnings but ruin the deck:
 
 To check, explicitly ask: "Do the coordinate values match the intended visual
 placement?" — do not assume the figure looks correct without verifying.
+Render pages to PNG (`pdftoppm -png -r 60 slides.pdf build/page`) and look at them.
 
 ### 4e — Multi-agent review (for substantive decks)
 
@@ -216,11 +234,13 @@ Incorporate feedback from both reviewers and recompile a final time.
 
 Confirm what was created and print the full file path to `slides.tex`.
 Remind the user to:
-- Replace remaining `\ph{…}` placeholders with real content
-- Add figures to `figures/` and uncomment the `\includegraphics` lines
-- Remove or repurpose stub frames they don't need
-- Link appendix frames to main-deck frames via `\hypertarget` / `\hyperlink` pairs
-- Run `latexmk -pdf slides.tex` (or open in their LaTeX editor) to compile
+- Replace any remaining example slides with real content
+- Add figures to `figures/`, table fragments to `tables/`, scripts to `scripts/`
+- Link appendix frames to main slides via `label=` + `\hyperlink{…}{\beamergotobutton{…}}`
+  and back via `\beamerreturnbutton`
+- Build with `make` (or `make watch` while editing); `make clean` deletes `build/`
+
+---
 
 ---
 
@@ -324,31 +344,44 @@ question at the end of every section.
 
 ## LaTeX & Beamer Conventions
 
-- **Theme**: `Madrid` with a two-color palette (`PRIMARY` and `PRIMARY-light`).
-- **Aspect ratio**: 16:9 (`aspectratio=169`).
-- **Placeholder macro**: `\ph{NAME}` → bold `[NAME]` in the PDF. Delete the
-  `\newcommand{\ph}` line once all placeholders are filled.
-- **Appendix frame counter**: wrapped between `\backupbegin` / `\backupend` so
-  appendix frames do not advance the main slide count.
-- **Section title cards**: each `\section{}` is preceded by a centered section-title
-  frame using `\color{PRIMARY}{\huge{Section Name}}`.
-- **Figures**: always placed in `figures/` and referenced as
-  `\includegraphics[width=…]{figures/FILENAME}` (no extension needed for PDF/PNG).
-- **Math helpers pre-defined**: `\indep`, `\ind{}` (indicator).
-- **Theorem environments**: `thm`, `pf`, `dfn`; block colors auto-switch to
-  `PRIMARY` background inside `theorem` and `definition` environments.
-- **Navigation buttons**: use `\hypertarget{label}{}` on target frames and
-  `\hyperlink{label}{\beamergotobutton{Text}}` to link back from appendix slides.
-- **Two-column layout**: use the `columns` environment with `[t]` alignment and
-  `0.48\textwidth` columns for side-by-side content.
-- **Bibliography**: cite inline as `\cite{}` or `\citet{}`; bibliography slide
-  is optional — place in the appendix if included.
-- **Build commands**: `make` (compile), `make watch` (auto-recompile on save),
-  `make open` (compile + open PDF), `make clean` (remove aux files including
-  Beamer's `.nav`, `.snm`, `.vrb`).
+- **Theme**: `\usetheme{Amiet}` (`beamerthemeAmiet.sty`, must sit next to
+  `slides.tex`). White background, black text, `AmietBlue` (#0053D6) accents,
+  `AmietMuted` (#686C6D) for affiliations/notes, `AmietInk`, `AmietLine`.
+  Source Sans Pro for text, Bera Mono for navigation and footer, Latin Modern math.
+- **Document class**: `\documentclass[12pt,aspectratio=169,t]{beamer}` — 16:9,
+  top-aligned frames. Compiles with pdfLaTeX (also XeLaTeX/LuaLaTeX).
+- **Navigation**: miniframes outer theme — each frame is a dot under its section
+  in the top bar; the current frame is filled. Keep 4–5 short section labels.
+- **Footer**: short author · short title · frame number / total.
+- **Title page**: three `\titleauthor{Name}{Affiliation}` columns joined by `\and`;
+  venue and date on separate lines. Wave background is scoped to the title and
+  closing frames via a `{ \setbeamertemplate{background}{…} … }` group.
+- **Statement boxes**: `definition`, `theorem`, `assumption`, `proposition`, `proof`
+  — sharp-cornered blue boxes, each with its own counter, optional `[Name]`.
+  Proofs get an automatic QED symbol. `block` stays plain white with bold title.
+- **Section divider**: `\sectionframe` right after `\section{}` (optional).
+- **Appendix**: `\appendix` (via `appendixnumberbeamer`) — appendix frames have
+  separate numbering and navigation and do not inflate the main total.
+  Link with `label=` frames, `\hyperlink{label}{\beamergotobutton{…}}` from the
+  main slide and `\beamerreturnbutton` back.
+- **Figures / tables**: standard `figure` / `table` environments with `\caption`
+  and `\label`; table captions above, figure captions below; notes in
+  `\scriptsize\textcolor{AmietMuted}{…}`. Figures in `figures/`, referenced as
+  `figures/FILENAME`; TikZ diagrams as `\input{figures/NAME.tex}`.
+- **Packages preloaded**: amsmath, amssymb, bm, booktabs, tikz (arrows.meta),
+  fontawesome5, appendixnumberbeamer.
+- **Math helpers**: `\indep`, `\ind{}` (indicator), `\muted{}`.
+- **Emphasis**: `\textbf{}` for key ideas; `{\color{AmietBlue}\textbf{…}}` for
+  group headings (literature, takeaways). Do not shrink fonts to fit content.
+- **Build**: `make` (compile into `build/`, copy `slides.pdf` to root),
+  `make watch` (recompile on save), `make open` (compile + open PDF),
+  `make clean` (delete `build/`), `make distclean` (also delete `slides.pdf`).
+- **Requirements**: TeX Live / MacTeX with Beamer, sourcesanspro, bera, lm,
+  fontawesome5, TikZ, booktabs, appendixnumberbeamer, latexmk. On Overleaf,
+  upload the whole folder and use pdfLaTeX with `slides.tex` as main file.
 - **TikZ diagrams**: ready-to-paste snippets for DAGs, event study timelines,
   DiD 2×2 tables, methodology pipelines, and RD cutoff diagrams live in
   `tikz-snippets.tex` in the same directory as this SKILL.md. Read that file
-  and copy the relevant snippet into the frame. Each snippet needs
-  `\usetikzlibrary{...}` calls noted in its header comment — add them to the
-  preamble if not already present.
+  and copy the relevant snippet into the frame (or into `figures/NAME.tex`).
+  Each snippet needs `\usetikzlibrary{...}` calls noted in its header comment —
+  add them to the preamble if not already present.
