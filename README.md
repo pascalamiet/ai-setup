@@ -14,6 +14,13 @@ cd skill-sync && bash install.sh
 
 Supports Claude Code, Gemini CLI, and Codex. See [`skill-sync/README.md`](skill-sync/README.md) for full setup instructions.
 
+## 🧑‍✈️ Agent Crew
+
+The `agent-crew/` folder contains `crew`, a small script in which a cheap Claude model
+plans the work and delegates it: Claude Code agents write the code and OpenAI agents do
+the research, each in its own pane of the [Rex](https://www.superlogical.com/rex)
+multiplexer. See [`agent-crew/README.md`](agent-crew/README.md).
+
 ## 👥 Collaboration
 
 If you want to collaborate with us and be able to modify files, reach out to us and we can add you as a collaborator. Alternatively, you can always fork the repository and create a pull request if you want to contribute changes or improvements.
