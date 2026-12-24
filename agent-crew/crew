@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""crew - a cheap Claude lead that delegates to agents you can watch in Rex panes.
+
+    crew "Add rate limiting to the login API, with tests"
+
+The lead is a normal Claude Code session on a small model. It cannot edit files
+or run commands; it only has two tools, which this script serves over MCP:
+
+    code(task)      Claude Code (claude -p) in this project
+    research(task)  OpenAI Codex (codex exec) with live web search
+
+Each call opens a Rex pane, streams the agent's work there, and hands the final
+report back to the lead. Everything after `crew` is passed on to `claude`.
+
+The /crew skill starts the same lead as a subagent of an open Claude session.
+
+The script runs in three roles: the launcher (no flag), the MCP server that the
+lead talks to (--serve), and the program inside each agent's pane (--work).
+"""
+import base64
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+LEAD_MODEL = os.environ.get("CREW_LEAD_MODEL", "haiku")
+CODER_MODEL = os.environ.get("CREW_CODER_MODEL", "")  # empty: your Claude Code default
+RESEARCH_MODEL = os.environ.get("CREW_RESEARCH_MODEL", "gpt-6.3-astra")
+CODER_BUDGET = os.environ.get("CREW_CODER_BUDGET", "5")  # USD per coding task; a follow-up gets a fresh budget
+MAX_PANES = 4  # finished panes are closed, oldest first, to stay within this
+
+HERE = Path(__file__).resolve()
+LEAD = HERE.parent.parent / "agents/crew-lead.md"  # shared with the /crew skill
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "crew"
+
+BRIEFS = {
+    "code": (
+        "You are a coding agent working for a lead agent, in the current directory. Nobody can "
+        "answer questions while you work, so make sensible choices and say what you assumed. "
+        "Run the relevant tests before you finish. Do not commit or push unless the task says so. "
+        "End with a short report: what you changed, the commands you ran and their actual "
+        "results, and anything unfinished or uncertain.\n\nTask:\n"
+    ),
+    "research": (
+        "You are a research agent working for a lead agent. Nobody can answer questions while you "
+        "work. Search the web, prefer primary and recent sources, and do not modify files. End "
+        "with a concise answer that gives the source URL for each claim and says what you could "
+        "not confirm.\n\nQuestion:\n"
+    ),
+}
+
+
+def new_run_dir():
+    run_dir = STATE / f"{time.strftime('%Y%m%d-%H%M%S')}-{Path.cwd().name}-{os.getpid()}"
+    run_dir.mkdir(parents=True, mode=0o700)
+    return run_dir
+
+
+# --- launcher -----------------------------------------------------------------
+
+
+def launch(claude_args):
+    if not os.environ.get("REX_BLOCK"):
+        sys.exit("crew: run this in a terminal inside Rex, so it can open panes beside you.")
+    for tool in ("rex", "claude", "codex"):
+        if not shutil.which(tool):
+            sys.exit(f"crew: `{tool}` is not on your PATH.")
+
+    keep = {k: v for k, v in os.environ.items() if k == "PATH" or k.startswith(("REX_", "CREW_"))}
+    server = {"command": sys.executable, "args": [str(HERE), "--serve"], "env": keep}
+    # Agents may work silently for longer than the default 30-minute idle limit on MCP calls.
+    os.environ["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"] = "0"
+    os.execvp("claude", [
+        "claude",
+        f"--model={LEAD_MODEL}",
+        "--tools=Read,Grep,Glob,AskUserQuestion",
+        "--strict-mcp-config",
+        "--mcp-config=" + json.dumps({"mcpServers": {"crew": server}}),
+        "--allowedTools=mcp__crew__code,mcp__crew__research",
+        "--append-system-prompt=" + LEAD.read_text().split("---\n", 2)[2].strip(),
+        *claude_args,
+    ])
+
+
+# --- MCP server ---------------------------------------------------------------
+
+AGENT_ARG = {
+    "type": "string",
+    "description": "Optional. Name of an earlier agent, such as coder-1, to continue with its "
+                   "context. Leave out to start a fresh agent.",
+}
+TOOLS = [
+    {
+        "name": "code",
+        "description": "Give one coding task to a Claude Code agent, which can edit files and run "
+                       "commands in this project. Returns its report and the git status. Coding "
+                       "tasks run one at a time.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task": {"type": "string", "description": "A complete brief. The agent sees the "
+                         "project but not this conversation."},
+                "agent": AGENT_ARG,
+            },
+            "required": ["task"],
+        },
+    },
+    {
+        "name": "research",
+        "description": "Give one question to an OpenAI agent with live web search. Returns an "
+                       "answer with sources. Independent questions can run in parallel.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task": {"type": "string", "description": "A self-contained question. The agent "
+                         "sees neither this conversation nor the project."},
+                "agent": AGENT_ARG,
+            },
+            "required": ["task"],
+        },
+        # Lets Claude Code run several research calls at once.
+        "annotations": {"readOnlyHint": True},
+    },
+]
+
+
+def rex(*args):
+    done = subprocess.run(["rex", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(f"rex {args[0]} failed: {done.stderr.strip() or done.returncode}")
+    return done.stdout
+
+
+class Agent:
+    def __init__(self, name, kind):
+        self.name, self.kind = name, kind
+        self.turns, self.session, self.block, self.busy = 0, None, None, False
+
+
+class Crew:
+    def __init__(self, run_dir):
+        self.run_dir = Path(run_dir)
+        self.lead_block = os.environ.get("REX_BLOCK")
+        # Each /crew starts a new server, so remember panes per lead terminal to tidy up later.
+        self.pane_log = STATE / "panes" / str(self.lead_block).replace(":", "-")
+        self.agents = {}  # name -> Agent, in order of creation
+        self.requests = {}  # request id -> Agent, for cancellation
+        self.cancelled = set()
+        self.lock = threading.Lock()
+        self.coding = threading.Lock()  # one coder at a time: they share a working tree
+        self.output = threading.Lock()
+
+    def send(self, message):
+        with self.output:
+            sys.stdout.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+            sys.stdout.flush()
+
+    def serve(self):
+        for line in sys.stdin:
+            message = json.loads(line)
+            method, params, rid = message.get("method"), message.get("params") or {}, message.get("id")
+            if method == "initialize":
+                self.send({"id": rid, "result": {
+                    "protocolVersion": params.get("protocolVersion", "2025-06-18"),
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "crew", "version": "1.0.0"},
+                }})
+            elif method == "tools/list":
+                self.send({"id": rid, "result": {"tools": TOOLS}})
+            elif method == "tools/call":
+                threading.Thread(target=self.call, args=(rid, params), daemon=True).start()
+            elif method == "ping":
+                self.send({"id": rid, "result": {}})
+            elif method == "notifications/cancelled":
+                self.cancel(params.get("requestId"))
+            elif rid is not None:
+                self.send({"id": rid, "error": {"code": -32601, "message": f"Unknown method {method}"}})
+
+    def call(self, rid, params):
+        try:
+            args = params.get("arguments") or {}
+            text, failed = self.delegate(rid, params["name"], args["task"], args.get("agent"))
+        except Exception as error:  # the lead must always get an answer
+            text, failed = f"crew could not run the agent: {error}", True
+        if rid not in self.cancelled:
+            self.send({"id": rid, "result": {
+                "content": [{"type": "text", "text": text}], "isError": failed}})
+
+    def cancel(self, rid):
+        with self.lock:
+            self.cancelled.add(rid)
+            agent = self.requests.get(rid)
+            block = agent.block if agent else None
+        if block:
+            try:
+                rex("send-key", "-b", block, "-s", self.lead_block, "ctrl+c")
+            except RuntimeError:
+                pass  # the pane is already gone
+
+    def delegate(self, rid, kind, task, continue_name):
+        if kind not in BRIEFS:
+            raise ValueError(f"no such tool: {kind}")
+        if not self.lead_block:
+            raise RuntimeError("this Claude session is not running in a Rex terminal, so no pane can be opened")
+        tool = "claude" if kind == "code" else "codex"
+        if not shutil.which(tool):
+            raise RuntimeError(f"`{tool}` is not on the PATH")
+        with self.lock:
+            if continue_name:
+                agent = self.agents.get(continue_name)
+                if not agent or agent.kind != kind or not agent.session:
+                    raise ValueError(f"there is no {kind} agent {continue_name!r} to continue; "
+                                     "leave `agent` out to start a new one")
+                if agent.busy:
+                    raise ValueError(f"{continue_name} is still working")
+            else:
+                role = "coder" if kind == "code" else "researcher"
+                count = sum(a.kind == kind for a in self.agents.values()) + 1
+                agent = self.agents[f"{role}-{count}"] = Agent(f"{role}-{count}", kind)
+            agent.busy = True
+        try:
+            if kind == "code":
+                with self.coding:
+                    return self.run(rid, agent, task)
+            return self.run(rid, agent, task)
+        finally:
+            with self.lock:
+                agent.busy = False
+                self.requests.pop(rid, None)
+
+    def run(self, rid, agent, task):
+        agent.turns += 1
+        base = self.run_dir / f"{agent.name}.{agent.turns}"
+        job = {
+            "name": agent.name, "kind": agent.kind, "task": task, "session": agent.session,
+            "cwd": os.getcwd(), "path": os.environ["PATH"], "server_pid": os.getpid(),
+            # The pane starts from your shell's startup files, so pass on what was set for this run.
+            "coder_model": CODER_MODEL, "coder_budget": CODER_BUDGET, "research_model": RESEARCH_MODEL,
+            "log": f"{base}.jsonl", "result": f"{base}.result.json",
+        }
+        if agent.kind == "research":  # keep the project out of the researcher's working directory
+            job["cwd"] = str(self.run_dir / "research")
+            os.makedirs(job["cwd"], exist_ok=True)
+        job_file = Path(f"{base}.job.json")
+        job_file.write_text(json.dumps(job))
+
+        with self.lock:
+            if rid in self.cancelled:
+                return "cancelled", True
+            agent.block = self.open_pane(agent, job_file)
+            self.requests[rid] = agent
+            with open(self.pane_log, "a") as log:
+                log.write(f"{agent.block}\t{job['result']}\n")
+        # Exits with the agent's status, or with an error if you close the pane.
+        subprocess.run(["rex", "wait", agent.block], stdin=subprocess.DEVNULL, capture_output=True)
+
+        try:
+            result = json.loads(Path(job["result"]).read_text())
+        except FileNotFoundError:
+            return f"{agent.name} did not finish: its pane was closed.", True
+        agent.session = result["session"] or agent.session
+        text = f"[{agent.name} {result['outcome']}, {result['summary']}]\n\n{result['text']}"
+        if agent.kind == "code":
+            status = subprocess.run(["git", "status", "--short"], stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True)
+            if status.returncode == 0:
+                text += f"\n\ngit status --short:\n{status.stdout.rstrip() or '(clean)'}"
+        return text, result["outcome"] != "finished"
+
+    def close_earlier_panes(self, live):
+        """Close finished panes that an earlier /crew left beside this terminal."""
+        self.pane_log.parent.mkdir(parents=True, exist_ok=True)
+        still_open = []
+        for line in self.pane_log.read_text().splitlines() if self.pane_log.exists() else []:
+            block, result = line.split("\t")
+            if block in live and Path(result).exists():
+                rex("block", "close", block, "-s", self.lead_block)
+            elif block in live:
+                still_open.append(line + "\n")
+        self.pane_log.write_text("".join(still_open))
+
+    def open_pane(self, agent, job_file):
+        """Lead on the left, agents stacked on the right. Call with the lock held."""
+        listing = json.loads(rex("block", "ls", "-s", self.lead_block, "--json"))
+        live = {b["block_id"] for b in listing["blocks"]}
+        if all(a.block is None for a in self.agents.values()):
+            self.close_earlier_panes(live)
+        shown = [a for a in self.agents.values() if a.block in live]
+        # Make room: replace this agent's previous pane, then the oldest finished ones.
+        extra = [a for a in shown if a is agent] + [a for a in shown if not a.busy]
+        for old in extra:
+            if old is agent or len(shown) >= MAX_PANES:
+                rex("block", "close", old.block, "-s", self.lead_block)
+                shown.remove(old)
+
+        if shown:  # split the tallest pane, which keeps the column roughly even
+            def rows(a):
+                return json.loads(rex("block", "call", "-b", a.block, "-s", self.lead_block, "size"))["rows"]
+            where = ["-b", max(shown, key=rows).block, "--split=below"]
+        else:
+            where = ["-b", self.lead_block, "--split=right"]
+        # --interactive reads your shell's startup files, so API keys set there reach the agent.
+        created = rex("split", "-s", self.lead_block, *where, "--focus=false", "--keep-open",
+                      "--interactive", "--label", agent.name, "--json", "--",
+                      sys.executable, str(HERE), "--work", str(job_file))
+        return json.loads(created)["block_ids"][0]
+
+
+# --- inside an agent's pane ---------------------------------------------------
+
+BOLD, DIM, RED, GREEN, CYAN, RESET = ("\033[1m", "\033[2m", "\033[31m", "\033[32m", "\033[36m", "\033[0m")
+
+
+def show(text, style=""):
+    # Agents relay web pages and files, so never pass on their control characters.
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", str(text))
+    print(f"{style}{text}{RESET}", flush=True)
+
+
+def clip(text, lines=6, width=300):
+    rows = str(text).strip().splitlines()
+    more = [f"... {len(rows) - lines} more lines"] if len(rows) > lines else []
+    return "\n".join("  " + row[:width] for row in rows[:lines] + more)
+
+
+def report_status(state, message):
+    """Tell Rex what this pane is doing (OSC 7501); it shows this on the tab."""
+    encoded = base64.b64encode(message.encode()).decode()
+    print(f"\033]7501;state={state}:app=crew:msg={encoded}\033\\", end="", flush=True)
+
+
+class ClaudeRun:
+    def __init__(self, job):
+        self.session, self.texts, self.error, self.cost = job["session"], [], None, None
+        self.budget = job["coder_budget"]
+        self.command = [
+            "claude", "-p", "--output-format=stream-json", "--verbose",
+            "--permission-mode=auto", "--permission-prompts=none", f"--max-budget-usd={self.budget}",
+            "--disallowedTools=Agent(crew-lead)",  # a coder must not start a crew of its own
+        ]
+        if job["coder_model"]:
+            self.command.append(f"--model={job['coder_model']}")
+        if self.session:
+            self.command.append(f"--resume={self.session}")
+
+    def event(self, e):
+        self.session = e.get("session_id") or self.session
+        content = (e.get("message") or {}).get("content")
+        if e["type"] == "assistant":
+            for block in content:
+                if block["type"] == "text":
+                    show("\n" + block["text"])
+                elif block["type"] == "tool_use":
+                    given = block["input"]
+                    detail = next((given[k] for k in ("command", "file_path", "pattern", "query", "url",
+                                                      "description") if given.get(k)), "")
+                    show(f"\n> {block['name']} {clip(detail).strip()}", CYAN)
+        elif e["type"] == "user" and isinstance(content, list):
+            for block in content:
+                if block["type"] == "tool_result":
+                    body = block.get("content") or ""
+                    if isinstance(body, list):
+                        body = "\n".join(part.get("text", "") for part in body)
+                    show(clip(body), RED if block.get("is_error") else DIM)
+        elif e["type"] == "result":
+            self.cost = e.get("total_cost_usd")
+            if e.get("result"):
+                self.texts.append(e["result"])
+            if e.get("is_error") or e.get("subtype") != "success":
+                self.error = e.get("result") or "; ".join(e.get("errors") or []) or e["subtype"]
+                if e.get("subtype") == "error_max_budget_usd":
+                    self.error += f" (limit: CREW_CODER_BUDGET=${self.budget})"
+            denied = [d.get("tool_name") for d in e.get("permission_denials") or []]
+            if denied:
+                self.texts.append(f"Note: permission was denied for: {', '.join(denied)}")
+
+    def text(self):
+        return "\n\n".join(self.texts)
+
+    def usage(self):
+        return "" if self.cost is None else f"${self.cost:.2f} so far"
+
+
+class CodexRun:
+    def __init__(self, job):
+        self.session, self.last, self.error, self.tokens = job["session"], "", None, None
+        self.command = [
+            "codex", "exec", "--json", "--skip-git-repo-check", "--sandbox=read-only",
+            "--config=approval_policy=\"never\"", "--web-search=live", f"--model={job['research_model']}",
+        ]
+        self.command += ["resume", self.session, "-"] if self.session else ["-"]
+
+    def event(self, e):
+        item = e.get("item") or {}
+        kind = item.get("type")
+        if e["type"] == "thread.started":
+            self.session = e["thread_id"]
+        elif e["type"] == "item.started" and kind == "command_execution":
+            show(f"\n> {item['command']}", CYAN)
+        elif e["type"] == "item.completed":
+            if kind == "agent_message":
+                self.last = item["text"]
+                show("\n" + item["text"])
+            elif kind == "web_search":
+                show(f"\n> search {item.get('query') or ''}", CYAN)
+            elif kind == "reasoning":
+                show(clip(item["text"]), DIM)
+            elif kind == "command_execution":
+                show(clip(item.get("aggregated_output") or ""), DIM)
+            elif kind == "error":
+                show(item["message"], RED)
+        elif e["type"] == "turn.completed":
+            self.tokens = e["usage"]["input_tokens"] + e["usage"]["output_tokens"]
+            self.error = None  # an earlier error was retried successfully
+        elif e["type"] in ("turn.failed", "error"):
+            self.error = e.get("message") or e["error"]["message"]
+            show(self.error, RED)
+
+    def text(self):
+        return self.last
+
+    def usage(self):
+        return "" if self.tokens is None else f"{self.tokens:,} tokens so far"
+
+
+def stop_with_server(server_pid, process):
+    """Quitting the lead must not leave agents running unattended."""
+    while process.poll() is None:
+        try:
+            os.kill(server_pid, 0)
+        except ProcessLookupError:
+            process.terminate()
+            return
+        time.sleep(2)
+
+
+def work(job_file):
+    job = json.loads(Path(job_file).read_text())
+    run = (ClaudeRun if job["kind"] == "code" else CodexRun)(job)
+    first_line = job["task"].strip().splitlines()[0][:120]
+    report_status("working", f"{job['name']}: {first_line}")
+    show(f"{job['name']}  ({run.command[0]})", BOLD)
+    show(job["task"], DIM)
+
+    started, noise, stopped = time.time(), [], False
+    env = {**os.environ, "PATH": job["path"]}
+    process = subprocess.Popen(
+        [shutil.which(run.command[0], path=job["path"]), *run.command[1:]], cwd=job["cwd"], env=env,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace")
+    threading.Thread(target=stop_with_server, args=(job["server_pid"], process), daemon=True).start()
+    try:
+        with open(job["log"], "w", encoding="utf-8") as log:
+            try:
+                process.stdin.write(("" if job["session"] else BRIEFS[job["kind"]]) + job["task"])
+                process.stdin.close()
+            except BrokenPipeError:
+                pass  # it failed at startup; its output says why
+            for line in process.stdout:
+                log.write(line)
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    event = None
+                if isinstance(event, dict) and "type" in event:
+                    run.event(event)
+                elif line.strip():
+                    noise = (noise + [line.strip()])[-20:]
+                    show(line.rstrip(), DIM)
+        code = process.wait()
+    except KeyboardInterrupt:  # Ctrl+C in the pane, or the lead cancelled the call
+        stopped = True
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        process.terminate()
+        code = process.wait()
+
+    text = run.text()
+    if stopped:
+        outcome = "was stopped by the user"
+    elif run.error or code:
+        outcome = "failed"
+        reason = run.error or f"exit status {code}\n" + "\n".join(noise)
+        text = f"{reason}\n\n{text}" if reason not in text else text
+    else:
+        outcome = "finished"
+    summary = ", ".join(filter(None, [f"{time.time() - started:.0f}s", run.usage()]))
+    # Written in one step, so the server never reads half a result.
+    partial = Path(job["result"] + ".tmp")
+    partial.write_text(json.dumps(
+        {"session": run.session, "outcome": outcome, "summary": summary, "text": text}))
+    partial.replace(job["result"])
+
+    ok = outcome == "finished"
+    show(f"\n{job['name']} {outcome} ({summary})", BOLD + (GREEN if ok else RED))
+    report_status("done" if ok else "error", f"{job['name']} {outcome}")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--serve"]:
+        Crew(sys.argv[2] if sys.argv[2:] else new_run_dir()).serve()
+    elif sys.argv[1:2] == ["--work"]:
+        sys.exit(work(sys.argv[2]))
+    else:
+        launch(sys.argv[1:])

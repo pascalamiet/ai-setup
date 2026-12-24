@@ -64,6 +64,15 @@
       "tags": ["LaTeX", "paper", "scaffold", "academic-writing", "economics", "research"]
     },
     {
+      "name": "crew",
+      "directory": "crew",
+      "file": "crew/SKILL.md",
+      "description": "Hand a task to a crew of agents in Rex panes: a cheap Claude lead plans and checks, Claude Code agents write the code, and OpenAI agents do the research.",
+      "license": "MIT",
+      "allowed_tools": ["mcp__crew__code", "mcp__crew__research"],
+      "tags": ["agents", "orchestration", "rex", "codex", "coding", "research"]
+    },
+    {
       "name": "create-slides",
       "directory": "create-slides",
       "file": "create-slides/SKILL.md",
