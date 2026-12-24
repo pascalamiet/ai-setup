@@ -33,7 +33,9 @@ Put `crew` on your `PATH` once, from this folder:
 mkdir -p ~/.local/bin && ln -s "$PWD/crew" ~/.local/bin/crew
 ```
 
-Then, in a Rex terminal, from your project (ideally on a new git branch):
+Then work from your project, ideally on a new git branch. There are two ways to start.
+
+**As a command**, in a Rex terminal, for bigger jobs you want to steer:
 
 ```bash
 crew "Add rate limiting to the login API, with tests"
@@ -42,9 +44,24 @@ crew "Add rate limiting to the login API, with tests"
 The lead is an ordinary Claude Code session, so you can keep talking to it while
 agents work. Anything after `crew` is passed on to `claude`.
 
+**As a skill**, in a Claude Code session that runs in a Rex terminal, to hand off a
+well-defined task:
+
+```text
+/crew Add rate limiting to the login API, with tests
+```
+
+The lead then works in the background as a subagent, and its summary comes back to
+your chat. It sees only what you type after `/crew`, not the conversation so far. To
+follow up, ask your session to pass a message to the crew. Your session keeps its own
+model and tools; the lead is still on Haiku and still can't edit files. Install the skill and its lead agent with [`skill-sync`](../skill-sync/README.md);
+you need the `crew` link above as well.
+
 - **Stop one agent:** press Ctrl+C in its pane, or close the pane. The lead is told.
-- **Stop everything:** quit the lead. Running agents stop within a few seconds.
-- **Finished panes** stay open to read. Beyond four agents, the oldest finished one closes.
+- **Stop everything:** quit the lead, or press Ctrl+C in your chat if you used `/crew`.
+  Running agents stop within a few seconds.
+- **Finished panes** stay open to read. Beyond four agents, the oldest finished one
+  closes. A new `/crew` closes the finished panes of the previous one.
 - **Full logs** are in `~/.local/state/crew/`, one folder per run.
 
 You can't type to an agent in its pane. Ask the lead to pass something on; it can
@@ -52,16 +69,18 @@ continue an earlier agent with its context intact.
 
 ## ⚙️ Settings
 
-Set these in the terminal where you start `crew`, or in your shell's startup file.
+Set these in the terminal where you start `crew` or `claude`, or in your shell's startup
+file.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `CREW_LEAD_MODEL` | `haiku` | Model for the lead |
+| `CREW_LEAD_MODEL` | `haiku` | Model for the lead (`crew` command only) |
 | `CREW_CODER_MODEL` | your Claude Code default | Model for coders |
 | `CREW_RESEARCH_MODEL` | `gpt-6.3-astra` | Model for researchers |
 | `CREW_CODER_BUDGET` | `5` | Limit in USD for each coding task |
 
-To change how the lead behaves, edit [`lead.md`](lead.md).
+The lead's instructions are in [`agents/crew-lead.md`](../agents/crew-lead.md), for both
+the command and the skill. The skill's lead model is set there too.
 
 ## ⚠️ Good to know
 

@@ -12,6 +12,8 @@ or run commands; it only has two tools, which this script serves over MCP:
 Each call opens a Rex pane, streams the agent's work there, and hands the final
 report back to the lead. Everything after `crew` is passed on to `claude`.
 
+The /crew skill starts the same lead as a subagent of an open Claude session.
+
 The script runs in three roles: the launcher (no flag), the MCP server that the
 lead talks to (--serve), and the program inside each agent's pane (--work).
 """
@@ -34,6 +36,7 @@ CODER_BUDGET = os.environ.get("CREW_CODER_BUDGET", "5")  # USD per coding task; 
 MAX_PANES = 4  # finished panes are closed, oldest first, to stay within this
 
 HERE = Path(__file__).resolve()
+LEAD = HERE.parent.parent / "agents/crew-lead.md"  # shared with the /crew skill
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "crew"
 
 BRIEFS = {
@@ -53,6 +56,12 @@ BRIEFS = {
 }
 
 
+def new_run_dir():
+    run_dir = STATE / f"{time.strftime('%Y%m%d-%H%M%S')}-{Path.cwd().name}-{os.getpid()}"
+    run_dir.mkdir(parents=True, mode=0o700)
+    return run_dir
+
+
 # --- launcher -----------------------------------------------------------------
 
 
@@ -63,11 +72,8 @@ def launch(claude_args):
         if not shutil.which(tool):
             sys.exit(f"crew: `{tool}` is not on your PATH.")
 
-    run_dir = STATE / f"{time.strftime('%Y%m%d-%H%M%S')}-{Path.cwd().name}-{os.getpid()}"
-    run_dir.mkdir(parents=True, mode=0o700)
-
     keep = {k: v for k, v in os.environ.items() if k == "PATH" or k.startswith(("REX_", "CREW_"))}
-    server = {"command": sys.executable, "args": [str(HERE), "--serve", str(run_dir)], "env": keep}
+    server = {"command": sys.executable, "args": [str(HERE), "--serve"], "env": keep}
     # Agents may work silently for longer than the default 30-minute idle limit on MCP calls.
     os.environ["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"] = "0"
     os.execvp("claude", [
@@ -77,7 +83,7 @@ def launch(claude_args):
         "--strict-mcp-config",
         "--mcp-config=" + json.dumps({"mcpServers": {"crew": server}}),
         "--allowedTools=mcp__crew__code,mcp__crew__research",
-        "--append-system-prompt=" + HERE.with_name("lead.md").read_text(),
+        "--append-system-prompt=" + LEAD.read_text().split("---\n", 2)[2].strip(),
         *claude_args,
     ])
 
@@ -140,7 +146,9 @@ class Agent:
 class Crew:
     def __init__(self, run_dir):
         self.run_dir = Path(run_dir)
-        self.lead_block = os.environ["REX_BLOCK"]
+        self.lead_block = os.environ.get("REX_BLOCK")
+        # Each /crew starts a new server, so remember panes per lead terminal to tidy up later.
+        self.pane_log = STATE / "panes" / str(self.lead_block).replace(":", "-")
         self.agents = {}  # name -> Agent, in order of creation
         self.requests = {}  # request id -> Agent, for cancellation
         self.cancelled = set()
@@ -198,6 +206,11 @@ class Crew:
     def delegate(self, rid, kind, task, continue_name):
         if kind not in BRIEFS:
             raise ValueError(f"no such tool: {kind}")
+        if not self.lead_block:
+            raise RuntimeError("this Claude session is not running in a Rex terminal, so no pane can be opened")
+        tool = "claude" if kind == "code" else "codex"
+        if not shutil.which(tool):
+            raise RuntimeError(f"`{tool}` is not on the PATH")
         with self.lock:
             if continue_name:
                 agent = self.agents.get(continue_name)
@@ -242,6 +255,8 @@ class Crew:
                 return "cancelled", True
             agent.block = self.open_pane(agent, job_file)
             self.requests[rid] = agent
+            with open(self.pane_log, "a") as log:
+                log.write(f"{agent.block}\t{job['result']}\n")
         # Exits with the agent's status, or with an error if you close the pane.
         subprocess.run(["rex", "wait", agent.block], stdin=subprocess.DEVNULL, capture_output=True)
 
@@ -258,10 +273,24 @@ class Crew:
                 text += f"\n\ngit status --short:\n{status.stdout.rstrip() or '(clean)'}"
         return text, result["outcome"] != "finished"
 
+    def close_earlier_panes(self, live):
+        """Close finished panes that an earlier /crew left beside this terminal."""
+        self.pane_log.parent.mkdir(parents=True, exist_ok=True)
+        still_open = []
+        for line in self.pane_log.read_text().splitlines() if self.pane_log.exists() else []:
+            block, result = line.split("\t")
+            if block in live and Path(result).exists():
+                rex("block", "close", block, "-s", self.lead_block)
+            elif block in live:
+                still_open.append(line + "\n")
+        self.pane_log.write_text("".join(still_open))
+
     def open_pane(self, agent, job_file):
         """Lead on the left, agents stacked on the right. Call with the lock held."""
         listing = json.loads(rex("block", "ls", "-s", self.lead_block, "--json"))
         live = {b["block_id"] for b in listing["blocks"]}
+        if all(a.block is None for a in self.agents.values()):
+            self.close_earlier_panes(live)
         shown = [a for a in self.agents.values() if a.block in live]
         # Make room: replace this agent's previous pane, then the oldest finished ones.
         extra = [a for a in shown if a is agent] + [a for a in shown if not a.busy]
@@ -313,6 +342,7 @@ class ClaudeRun:
         self.command = [
             "claude", "-p", "--output-format=stream-json", "--verbose",
             "--permission-mode=auto", "--permission-prompts=none", f"--max-budget-usd={self.budget}",
+            "--disallowedTools=Agent(crew-lead)",  # a coder must not start a crew of its own
         ]
         if job["coder_model"]:
             self.command.append(f"--model={job['coder_model']}")
@@ -474,7 +504,7 @@ def work(job_file):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--serve"]:
-        Crew(sys.argv[2]).serve()
+        Crew(sys.argv[2] if sys.argv[2:] else new_run_dir()).serve()
     elif sys.argv[1:2] == ["--work"]:
         sys.exit(work(sys.argv[2]))
     else:
