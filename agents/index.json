@@ -22,10 +22,10 @@
     {
       "name": "crew-lead",
       "file": "crew-lead.md",
-      "description": "Lead of the /crew skill: plans, delegates to coding and research agents in Rex panes, and checks their work.",
+      "description": "Lead of the /crew skill: plans, delegates to coding, review and research agents in Rex panes, and checks their work.",
       "model": "haiku",
       "color": "cyan",
-      "tools": ["Read", "Grep", "Glob", "mcp__crew__code", "mcp__crew__research"],
+      "tools": ["Read", "Grep", "Glob", "mcp__crew__code", "mcp__crew__review", "mcp__crew__research"],
       "tags": ["agents", "orchestration", "rex"],
       "prerequisites": ["crew on PATH (see agent-crew/)"]
     },
