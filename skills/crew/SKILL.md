@@ -1,11 +1,11 @@
 ---
 name: crew
-description: "Hand a task to a crew of agents in Rex panes: a cheap Claude lead plans and checks, Claude Code agents write the code, and OpenAI agents do the research. Claude Code only, started by the user with /crew."
+description: "Hand a task to a crew of agents in Rex panes: a cheap Claude lead plans and checks, Claude Code agents write and review the code, and OpenAI agents do the research. Claude Code only, started by the user with /crew."
 argument-hint: "<task>"
 disable-model-invocation: true
 context: fork
 agent: crew-lead
-allowed-tools: mcp__crew__code, mcp__crew__research
+allowed-tools: mcp__crew__code, mcp__crew__review, mcp__crew__research
 ---
 
 Lead the crew on the task below.

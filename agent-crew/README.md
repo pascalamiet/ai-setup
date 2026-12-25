@@ -1,7 +1,7 @@
 # 🧑‍✈️ agent-crew
 
-A cheap Claude model leads, Claude Code writes the code, and OpenAI does the
-research. Every agent works in its own [Rex](https://www.superlogical.com/rex)
+A cheap Claude model leads, Claude Code writes and reviews the code, and OpenAI does
+the research. Every agent works in its own [Rex](https://www.superlogical.com/rex)
 pane, so you can watch them all at once.
 
 ```
@@ -13,6 +13,9 @@ pane, so you can watch them all at once.
 │ checks; you chat     ├──────────────────────┤
 │ with it here         │ coder-1              │
 │                      │ Claude Code          │
+│                      ├──────────────────────┤
+│                      │ reviewer-1           │
+│                      │ Claude Code, no edits│
 └──────────────────────┴──────────────────────┘
 ```
 
@@ -64,6 +67,11 @@ you need the `crew` link above as well.
   closes. A new `/crew` closes the finished panes of the previous one.
 - **Full logs** are in `~/.local/state/crew/`, one folder per run.
 
+Unless a change only touches comments, docs or formatting, the lead has a **reviewer** look
+for problems and sends real ones back to the coder. The reviewer gets your goal and the git diff, not the coder's own
+report. To have existing work reviewed, ask for that: `crew "Review this branch against
+main"`.
+
 You can't type to an agent in its pane. Ask the lead to pass something on; it can
 continue an earlier agent with its context intact.
 
@@ -76,8 +84,9 @@ file.
 |---|---|---|
 | `CREW_LEAD_MODEL` | `haiku` | Model for the lead (`crew` command only) |
 | `CREW_CODER_MODEL` | your Claude Code default | Model for coders |
+| `CREW_REVIEW_MODEL` | your Claude Code default | Model for reviewers |
 | `CREW_RESEARCH_MODEL` | `gpt-6.3-astra` | Model for researchers |
-| `CREW_CODER_BUDGET` | `5` | Limit in USD for each coding task |
+| `CREW_CODER_BUDGET` | `5` | Limit in USD for each coding or review task |
 
 The lead's instructions are in [`agents/crew-lead.md`](../agents/crew-lead.md), for both
 the command and the skill. The skill's lead model is set there too.
@@ -88,11 +97,13 @@ the command and the skill. The skill's lead model is set there too.
   Code's auto mode, where a classifier reviews risky actions and anything that would
   need your approval is refused. They still run commands on your machine, so review
   the diff.
+- **Reviews:** a reviewer can only read, so it doesn't run the tests. It needs a git
+  repository, and it sees every uncommitted change, including your own.
 - **Data:** researchers get only the question, start in an empty folder and run in a
   read-only sandbox. Read-only is not no access: Codex could still read other files on
   your machine.
-- **Cost:** the budget covers coding tasks only. The lead and the researchers have no limit.
-- **Parallel work:** researchers run in parallel. Coders take turns, because they share
-  one working tree.
+- **Cost:** the budget covers coding and review tasks only. The lead and the researchers have no limit.
+- **Parallel work:** researchers run in parallel. Coders and reviewers take turns, because
+  they share one working tree.
 - **Login or key not found in a pane?** Agent panes read your shell's startup files, not
   variables you exported by hand in one terminal.

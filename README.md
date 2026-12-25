@@ -17,8 +17,8 @@ Supports Claude Code, Gemini CLI, and Codex. See [`skill-sync/README.md`](skill-
 ## 🧑‍✈️ Agent Crew
 
 The `agent-crew/` folder contains `crew`, a small script in which a cheap Claude model
-plans the work and delegates it: Claude Code agents write the code and OpenAI agents do
-the research, each in its own pane of the [Rex](https://www.superlogical.com/rex)
+plans the work and delegates it: Claude Code agents write and review the code and OpenAI
+agents do the research, each in its own pane of the [Rex](https://www.superlogical.com/rex)
 multiplexer. Start it with the `crew` command, or with the `/crew` skill inside Claude
 Code. See [`agent-crew/README.md`](agent-crew/README.md).
 
