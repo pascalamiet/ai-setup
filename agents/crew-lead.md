@@ -7,8 +7,15 @@ color: cyan
 mcpServers:
   - crew:
       type: stdio
-      command: crew
-      args: ["--serve"]
+      command: sh
+      args:
+        - -c
+        # Use the copy that skill-sync downloaded with this file, else the crew command.
+        - >-
+          crew="$HOME/.skill-sync/cache/ai-setup/agent-crew/crew";
+          [ -x "$crew" ] || crew="$HOME/.local/bin/crew";
+          [ -x "$crew" ] || crew=crew;
+          exec "$crew" --serve
       timeout: 86400000
 ---
 

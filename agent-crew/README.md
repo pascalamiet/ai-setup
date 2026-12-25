@@ -30,11 +30,15 @@ Both CLIs use whatever login you already have, subscription or API key.
 
 ## 🚀 Usage
 
-Put `crew` on your `PATH` once, from this folder:
+Install it once:
 
-```bash
-mkdir -p ~/.local/bin && ln -s "$PWD/crew" ~/.local/bin/crew
-```
+- **For the `/crew` skill**, run [`skill-sync`](../skill-sync/README.md). It installs the
+  skill and its lead agent, and downloads this script. Start a new Claude session afterwards.
+- **For the `crew` command**, link the script into your `PATH`, from this folder:
+
+  ```bash
+  mkdir -p ~/.local/bin && ln -s "$PWD/crew" ~/.local/bin/crew
+  ```
 
 Then work from your project, ideally on a new git branch. There are two ways to start.
 
@@ -57,8 +61,7 @@ well-defined task:
 The lead then works in the background as a subagent, and its summary comes back to
 your chat. It sees only what you type after `/crew`, not the conversation so far. To
 follow up, ask your session to pass a message to the crew. Your session keeps its own
-model and tools; the lead is still on Haiku and still can't edit files. Install the skill and its lead agent with [`skill-sync`](../skill-sync/README.md);
-you need the `crew` link above as well.
+model and tools; the lead is still on Haiku and still can't edit files.
 
 - **Stop one agent:** press Ctrl+C in its pane, or close the pane. The lead is told.
 - **Stop everything:** quit the lead, or press Ctrl+C in your chat if you used `/crew`.
